@@ -1,0 +1,27 @@
+<svg viewBox="0 0 460 244" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <title>Carte des îles de verre et du phare de Sève</title>
+  <defs>
+    <linearGradient id="sea" x1="0" x2="1" y2=".5"><stop stop-color="#789f96"/><stop offset="1" stop-color="#b9d1c7"/></linearGradient>
+    <pattern id="grid" width="51" height="51" patternUnits="userSpaceOnUse"><path d="M51 0H0V51" stroke="#456f67" stroke-width="1" fill="none" opacity=".38"/></pattern>
+    <pattern id="sand" width="9" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="5" r=".75" fill="#926343"/><circle cx="6" cy="2" r=".5" fill="#926343"/></pattern>
+    <path id="coast" d="M-35-15H171L163 4L174 15L178 31L199 39L229 33L257 44L255 52L235 53L223 65L192 68L199 76L166 90L142 87L127 97L141 107L159 105L167 119L202 111L225 120L240 114L257 126L281 123L280 135L266 141L261 151L225 150L206 166L183 166L162 180L138 173L142 188L123 185L114 201L133 219L108 225L110 259H-35Z M317 267L312 235L341 207L347 188L367 185L388 156L398 158L414 169L425 163L455 125L481 133V267Z M304 24L334 3L344-15H372L363 16L332 38L316 36Z M314 95L327 81L336 93L323 103Z M271 195L278 185L300 171L298 187L285 194L280 202Z"/>
+    <g id="tree" stroke="#62573b" stroke-width="1.3"><path d="M0 0L-5 10H-3L-7 16H7L3 10H5Z" fill="#9a9f6b"/><path d="M0 5V20"/></g>
+    <g id="mount" stroke="#825f39" stroke-width="1.1"><path d="M0 33L21 0L41 33" fill="#d2a872"/><path d="M0 33L21 0L15 19L22 24L19 34" fill="#f3e5b6"/><path d="M11 16L21 0L30 15L23 10L20 16L17 11Z" fill="#fff3d4"/></g>
+    <filter id="grain"><feTurbulence baseFrequency=".7" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+  </defs>
+  <rect width="460" height="244" fill="url(#sea)"/>
+  <rect width="460" height="244" fill="url(#grid)"/>
+  <g fill="none" stroke="#fefce2" opacity=".56" stroke-linejoin="round"><use xlink:href="#coast" stroke-width="27" opacity=".3"/><use xlink:href="#coast" stroke-width="15" opacity=".63"/><use xlink:href="#coast" stroke-width="7"/></g>
+  <use xlink:href="#coast" fill="#ecd7ab" stroke="#756444" stroke-width="1.8"/>
+  <use xlink:href="#coast" fill="url(#sand)" opacity=".49"/>
+  <path d="M0 91Q45 57 90 84T106 136Q111 163 66 190L0 210ZM95 0Q126 29 99 45L0 64V0Z" fill="#9a9f6b" opacity=".4"/>
+  <use xlink:href="#mount" x="30" y="13"/><use xlink:href="#mount" x="62" y="18"/><use xlink:href="#mount" x="46" y="32"/><use xlink:href="#mount" x="7" y="39"/>
+  <use xlink:href="#tree" x="107" y="35"/><use xlink:href="#tree" x="118" y="27"/><use xlink:href="#tree" x="128" y="41"/><use xlink:href="#tree" x="142" y="31"/>
+  <use xlink:href="#tree" x="49" y="122"/><use xlink:href="#tree" x="64" y="116"/><use xlink:href="#tree" x="59" y="132"/><use xlink:href="#tree" x="77" y="135"/><use xlink:href="#tree" x="86" y="125"/>
+  <use xlink:href="#mount" x="355" y="201"/><use xlink:href="#mount" x="379" y="185"/><use xlink:href="#mount" x="405" y="201"/>
+  <path d="M27 243Q87 165 159 154T258 131" fill="none" stroke="#9e5533" stroke-width="2.5" stroke-dasharray="7 5"/>
+  <g fill="#4a4836" font-style="italic" font-family="Georgia,serif"><text x="26" y="97" font-size="18">Île de Sève</text><text x="154" y="225" font-size="17" letter-spacing="2" fill="#2c5c58">Mer de Nacre</text></g>
+  <g transform="translate(409 55)" fill="#284c48"><circle r="23" stroke="#335855" fill="none"/><circle r="17" stroke="#335855" fill="none"/><path d="M0-29L5-4L26 0L5 4L0 29L-5 4L-26 0L-5-4Z"/><path d="M0-29L5-4L26 0H0V29L-5 4L-26 0H0Z" fill="#fff0c1"/><text x="-5" y="-32" font-family="serif" font-size="14">N</text></g>
+  <rect width="460" height="244" filter="url(#grain)" opacity=".17"/>
+  <g transform="translate(255 122)"><circle cy="10" r="8" fill="#763242" stroke="white" stroke-width="3"/><path fill="#78384a" stroke="#fff7e2" stroke-width="2.5" d="M0 7 Q-24-20-24-32A24 24 0 1 1 24-32Q24-20 0 7"/><path d="M-11-18H11M-8-35H8M-5-35V-41L0-46L5-41V-35M-4-31L-7-18H7L4-31ZM-13-41L-8-39M13-41L8-39" fill="none" stroke="#fff5d5" stroke-linejoin="round" stroke-width="2.7"/></g>
+</svg>

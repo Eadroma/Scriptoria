@@ -1,0 +1,32 @@
+<svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg" fill="none">
+  <title>Maëlle, cartographe des îles</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#bfceb8"/><stop offset="1" stop-color="#56878a"/></linearGradient>
+    <linearGradient id="hair" x2=".8" y2="1"><stop stop-color="#75382a"/><stop offset=".5" stop-color="#462525"/><stop offset="1" stop-color="#261c27"/></linearGradient>
+    <linearGradient id="skin" x1="0" x2="1" y2="1"><stop stop-color="#994938"/><stop offset=".66" stop-color="#efac76"/><stop offset="1" stop-color="#ffdbaa"/></linearGradient>
+    <pattern id="scratches" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 3L3 0" stroke="#674332" opacity=".17" stroke-width=".6"/></pattern>
+  </defs>
+  <circle cx="64" cy="64" r="64" fill="url(#sky)"/>
+  <circle cx="82" cy="49" r="42" fill="#e9c27f"/>
+  <circle cx="82" cy="49" r="39" stroke="#fff1cd"/>
+  <g stroke="#feeac7" stroke-width=".8"><path d="M12 41H45M5 57H21M9 55H35M84 67H120M98 65H125M92 76H114M95 77H111M58 14H100"/></g>
+  <path fill="url(#hair)" d="M95 42Q93 16 72 14C42 5 30 31 30 48Q24 38 13 52Q6 67 21 75C32 81 27 91 19 96C48 104 77 84 80 67Z"/>
+  <path fill="url(#skin)" d="M41 88L53 72L55 52L76 23Q95 27 92 44L91 51L98 62L92 64L92 68L90 70L91 72L89 75Q90 82 84 82L73 80L72 95L56 108Z"/>
+  <path d="M72 81L59 65Q61 75 71 91Z" fill="#b15b48"/>
+  <path d="M88 51Q82 55 78 50L83 50Z" fill="#321e21"/>
+  <path d="M89 47Q84 43 76 48M79 51L87 50M92 68L87 69" stroke="#51272b" stroke-width="1.7" stroke-linecap="round"/>
+  <path d="M83 56L89 59L73 65Z" fill="#c26c52" opacity=".6"/>
+  <path fill="url(#hair)" d="M23 78Q44 82 34 57Q31 23 54 16L84 21Q75 40 56 48Q67 54 59 72L42 95Z"/>
+  <path d="M60 56Q48 45 53 60Q59 69 60 59" fill="#ce7856"/>
+  <g stroke="#c66b41" stroke-linecap="round">
+    <path d="M33 53Q31 23 62 16M38 43Q47 27 71 24M35 55Q59 38 67 29M42 61Q41 51 71 35M17 65Q15 52 28 54M23 70Q39 80 36 62M25 51Q12 50 14 60"/>
+    <path d="M28 71Q18 61 24 57M46 35Q53 30 59 30M29 79Q40 77 45 69M77 26Q74 37 63 42M73 33Q59 45 68 56Q72 64 66 69M82 28Q93 40 98 37" stroke-width="1.5"/>
+  </g>
+  <circle cx="57" cy="64" r="2" fill="#ffdb87"/>
+  <path d="M57 66L55 72L57 77L59 72Z" fill="#f2bc64"/>
+  <path fill="#183942" d="M-1 128Q15 100 41 93L36 79L71 88L78 100L116 128Z"/>
+  <path fill="#306068" d="M35 78L68 88L76 106L38 89L41 95L57 115L26 99L42 125L59 128L73 127Z"/>
+  <path d="M38 83L67 93L79 112M45 95L61 110L40 101L62 126M19 113L33 108L42 116" stroke="#d1a462" stroke-width="1.5"/>
+  <path d="M73 97L78 87L83 103L99 117Z" fill="#a05032"/>
+  <circle cx="64" cy="64" r="63" fill="url(#scratches)" stroke="#d9b677" stroke-width="2"/>
+</svg>

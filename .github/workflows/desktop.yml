@@ -1,0 +1,147 @@
+name: Desktop
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  package:
+    name: ${{ matrix.platform }} x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Linux
+            runner: ubuntu-24.04
+            bundle: deb
+          - platform: Windows
+            runner: windows-2025
+            bundle: nsis
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Vérifier les versions et préparer les notes
+        if: runner.os == 'Linux'
+        run: python3 .github/version.py
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Contrôler et tester l’interface
+        run: |
+          npm ci
+          npm run check
+          npm test
+          npm run build
+
+      - name: Installer les bibliothèques système
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev
+
+      - name: Préparer Rust
+        run: |
+          rustup default stable
+          rustup component add clippy rustfmt
+          cargo fmt --manifest-path src-tauri/Cargo.toml --all --check
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Contrôler et tester le code natif
+        working-directory: src-tauri
+        run: |
+          cargo clippy --locked --release --all-targets -- -D warnings
+          cargo test --locked --release
+
+      - name: Construire l’application et ses paquets
+        run: npm run tauri build -- --bundles ${{ matrix.bundle }} -- --locked
+
+      - name: Préparer les fichiers et leurs empreintes
+        run: |
+          version=$(node -p "require('./package.json').version")
+          base="Scriptoria-${version}-${RUNNER_OS}-x64"
+          out=src-tauri/target/release
+          mkdir packages
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            cp "$out"/bundle/deb/*.deb "packages/$base.deb"
+            tar -C "$out" -czf "packages/$base.tar.gz" scriptoria
+          else
+            cp "$out"/bundle/nsis/*.exe "packages/$base.exe"
+          fi
+          cd packages
+          sha256sum Scriptoria-* > "SHA256SUMS-$RUNNER_OS.txt"
+          sha256sum -c "SHA256SUMS-$RUNNER_OS.txt"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Scriptoria-${{ matrix.platform }}-x64
+          path: packages/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Linux' && github.ref_type == 'tag'
+        with:
+          name: notes
+          path: ${{ runner.temp }}/release.md
+          if-no-files-found: error
+          retention-days: 14
+
+  draft:
+    name: Brouillon de publication
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: Scriptoria-*
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+      - name: Vérifier puis créer le brouillon
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat SHA256SUMS-Linux.txt SHA256SUMS-Windows.txt > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          options=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then options+=(--prerelease); fi
+          remote_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$GITHUB_REF_NAME" --jq .sha)
+          if [[ "$remote_sha" != "$GITHUB_SHA" ]]; then
+            echo "::error::Le tag distant ne désigne plus le commit testé."
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --draft --verify-tag "${options[@]}" --title "Scriptoria $GITHUB_REF_NAME" \
+            --notes-file release.md Scriptoria-*.deb Scriptoria-*.exe Scriptoria-*.tar.gz SHA256SUMS

@@ -1,0 +1,18 @@
+[package]
+name = "scriptoria"
+version = "0.1.0-alpha.1"
+description = "Atelier d’écriture et de création d’univers"
+authors = ["Eadroma"]
+edition = "2021"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde_json = { version = "1", features = ["raw_value"] }
+
+[dev-dependencies]
+tempfile = "3"
