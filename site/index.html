@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Scriptoria Desktop — Écrire un roman, scène par scène</title>
-  <meta name="description" content="Découvrez le prototype de Scriptoria Desktop, un atelier d’écriture pour composer votre manuscrit scène par scène et le sauvegarder sur votre ordinateur.">
+  <title>Scriptoria Desktop — Atelier d’écriture hors ligne pour Windows et Linux</title>
+  <meta name="description" content="Essayez le prototype de Scriptoria sur Windows ou Linux. Écrivez hors ligne, explorez un roman fictif et retrouvez vos notes au fil des scènes.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -12,41 +12,77 @@
   <header>
     <a class="brand" href="#haut"><img src="favicon.svg" width="44" height="44" alt="">Scriptoria</a>
     <nav aria-label="Navigation principale">
-      <a href="#prototype">Prototype</a>
-      <a href="#suite">Feuille de route</a>
+      <a href="#telecharger">Télécharger</a>
+      <a href="#installation">Installation</a>
+      <a href="#suite">À venir</a>
       <a href="https://github.com/Eadroma/Scriptoria">GitHub <span aria-hidden="true">↗</span></a>
     </nav>
   </header>
   <main>
     <div class="intro">
-      <p class="label">Scriptoria Desktop</p>
+      <p class="label">Scriptoria Desktop · v0.1.0-alpha.1</p>
       <h1>Votre roman, <em>scène par scène.</em></h1>
-      <p>Un atelier d’écriture pour garder le fil de votre manuscrit et vous consacrer au passage en cours.</p>
+      <p class="lead">Écrivez hors ligne, gardez vos personnages à portée de main et retrouvez vos idées dans la marge du manuscrit.</p>
     </div>
+    <section id="telecharger" aria-label="Télécharger Scriptoria Desktop">
+      <p class="caution"><strong>Prototype · Données fictives uniquement.</strong> Les paquets de test ne sont pas signés.</p>
+      <div class="downloads">
+        <a href="https://github.com/Eadroma/Scriptoria/releases/download/v0.1.0-alpha.1/Scriptoria-0.1.0-alpha.1-Windows-x64.exe" aria-label="Télécharger pour Windows x64, installateur .exe">
+          <span>Windows x64<small>Installateur · .exe</small></span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+        </a>
+        <a href="https://github.com/Eadroma/Scriptoria/releases/download/v0.1.0-alpha.1/Scriptoria-0.1.0-alpha.1-Linux-x64.deb" aria-label="Télécharger pour Debian ou Ubuntu x64, paquet .deb">
+          <span>Debian / Ubuntu x64<small>Paquet Linux · .deb</small></span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+        </a>
+        <a href="https://github.com/Eadroma/Scriptoria/releases/download/v0.1.0-alpha.1/Scriptoria-0.1.0-alpha.1-Linux-x64.tar.gz" aria-label="Télécharger pour Linux x64, archive .tar.gz">
+          <span>Linux x64<small>Archive · .tar.gz</small></span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+        </a>
+      </div>
+      <div class="links">
+        <a href="https://github.com/Eadroma/Scriptoria/releases/tag/v0.1.0-alpha.1">Notes de version</a>
+        <a href="https://github.com/Eadroma/Scriptoria/releases/download/v0.1.0-alpha.1/SHA256SUMS">Empreintes SHA-256</a>
+      </div>
+    </section>
     <figure>
-      <img src="apercu.png" alt="Aperçu de l’espace d’écriture de Scriptoria Desktop">
-      <figcaption>Scriptoria Desktop · Aperçu du prototype</figcaption>
+      <a href="apercu.png" aria-label="Agrandir l’aperçu de Scriptoria Desktop">
+        <img src="apercu.png" width="1440" height="900" alt="La scène du phare dans l’éditeur, entre le plan du roman et la fiche de Maëlle avec sa carte.">
+      </a>
+      <figcaption>Les Marées de verre · Chapitre 4 · Le phare</figcaption>
     </figure>
     <section id="prototype">
-      <h2>Dans le prototype</h2>
+      <h2>À essayer dans le prototype</h2>
       <div class="columns">
         <article>
           <h3>Le manuscrit</h3>
-          <p>Composez votre roman en scènes. Consultez la fiche de Maëlle, l’un des personnages du roman, en mode anti-spoiler.</p>
+          <p>Dans le chapitre 4, cliquez sur le prénom de Maëlle. Le mode anti-spoiler limite sa fiche aux révélations déjà faites dans le récit.</p>
         </article>
         <article>
           <h3>La concentration</h3>
-          <p>Activez le mode concentration pour laisser plus de place au texte le temps d’une séance d’écriture.</p>
+          <p>Masquez le plan et les références pour écrire une autre fin à la scène du phare. Le texte s’enregistre sur cet ordinateur.</p>
         </article>
         <article>
           <h3>Le coffre</h3>
-          <p>Retrouvez dans le coffre les notes liées à la scène en cours. La sauvegarde locale conserve votre travail sur votre ordinateur.</p>
+          <p>Une idée pour la suite ? Rangez-la dans le coffre. Un lien vous ramènera à la scène où vous l’avez notée.</p>
         </article>
       </div>
     </section>
+    <section id="installation">
+      <h2>Avant l’installation</h2>
+      <p>Conservez vos textes originaux et leurs sauvegardes hors de ce prototype. Vérifiez le fichier téléchargé à l’aide des <a href="https://github.com/Eadroma/Scriptoria/blob/main/docs/release.md">instructions de contrôle SHA-256</a>.</p>
+      <dl>
+        <dt>Windows x64</dt>
+        <dd>Lancez le fichier <code>.exe</code>. L’application utilise WebView2, dont l’installation initiale peut nécessiter une connexion Internet.</dd>
+        <dt>Debian / Ubuntu x64</dt>
+        <dd>Ouvrez le paquet <code>.deb</code> avec votre gestionnaire de logiciels. Votre distribution doit fournir les dépendances du paquet compilé sous Ubuntu 24.04.</dd>
+        <dt>Autres Linux x64</dt>
+        <dd>Prévoyez des bibliothèques compatibles, dont GTK 3 et WebKitGTK 4.1. Extrayez l’archive <code>.tar.gz</code> puis lancez <code>./scriptoria</code> dans le dossier obtenu.</dd>
+      </dl>
+    </section>
     <section id="suite">
-      <h2>Feuille de route</h2>
-      <p>Les versions pour <strong>Windows et Linux</strong> sont en préparation. Une option Cloud facultative est prévue pour plus tard.</p>
+      <h2>La suite de Scriptoria</h2>
+      <p>L’export et la réimportation d’un projet complet sont la prochaine priorité. Une extension Cloud facultative est envisagée à terme. L’écriture restera disponible hors ligne.</p>
     </section>
   </main>
   <footer>
