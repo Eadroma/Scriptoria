@@ -4,9 +4,22 @@
 
 Scriptoria est un prototype d’atelier d’écriture sur ordinateur. Son univers fictif, **Les Marées de verre**, sert à tester une question de continuité narrative. Au moment où l’on écrit une scène, que peut-on déjà révéler sur un personnage ?
 
-L’ébauche porte sur l’édition de scènes, la consultation d’une fiche, le filtrage anti-spoiler, le coffre et la sauvegarde locale d’un seul espace de travail.
+L’[alpha publiée v0.1.0-alpha.1](https://github.com/Eadroma/Scriptoria/releases/tag/v0.1.0-alpha.1) propose l’édition de scènes, la consultation d’une fiche, le filtrage anti-spoiler, le coffre et la sauvegarde locale d’un seul espace de travail.
 
 ![Atelier Scriptoria ouvert sur une scène du roman Les Marées de verre](site/apercu.png)
+
+## Projets locaux et archives en préparation
+
+La branche `feat/project-archives` prépare le parcours suivant pour l’application de bureau. Les paquets de l’alpha publiée ne proposent pas encore ces opérations.
+
+À chaque démarrage, Scriptoria ouvre le projet d’origine, **Les Marées de verre**, même si vous travailliez sur une copie à la fermeture.
+
+1. Cliquez sur le bouton qui affiche le titre du projet en haut de la fenêtre pour ouvrir « Mes projets ». Si une idée est encore en brouillon dans le coffre, rangez-la et attendez la fin de l’enregistrement.
+2. Cliquez sur « Exporter le projet ». Choisissez un dossier privé non synchronisé et donnez un nouveau nom au fichier `.scriptoria`. Scriptoria refuse d’écraser un fichier existant. Cette archive ZIP contient jusqu’à dix états du projet ouvert, état actuel compris.
+3. Cliquez sur « Importer une copie » et sélectionnez l’archive. **Votre original reste ouvert.** L’import ajoute une copie indépendante à la liste sans changer le projet actif.
+4. Cliquez sur « Ouvrir la copie » pour y travailler immédiatement. Pour la retrouver plus tard, cliquez sur le titre en haut de la fenêtre et sélectionnez la copie dans « Mes projets ». Vos modifications dans la copie laissent l’original et l’archive intacts.
+
+**L’archive est en clair.** Les notes du coffre et les passages retirés du texte mais conservés dans les états précédents peuvent être lus. Vérifiez le contenu avant tout partage. Gardez une sauvegarde séparée et contrôlez la copie importée avant de supprimer quoi que ce soit. Consultez la [description du format](docs/format.md).
 
 ## Essayer l’application
 
@@ -19,7 +32,7 @@ npm ci
 npm run tauri -- dev
 ```
 
-Tauri démarre Vite sur `localhost:1420` puis ouvre la fenêtre de bureau. Laissez ce port libre. Pour travailler uniquement sur l’interface, lancez `npm run dev` séparément. Utilisez la fenêtre Tauri pour tester la persistance SQLite.
+Tauri démarre Vite sur `localhost:1420` puis ouvre la fenêtre de bureau. Laissez ce port libre. Pour la démo dans un navigateur, lancez séparément `npm run dev`. Elle conserve ses données dans le navigateur, indépendamment des projets SQLite, et ne propose pas d’export `.scriptoria`.
 
 **Travaillez sur des données fictives.** Gardez vos originaux et leurs sauvegardes hors de l’application. Le coffre et le filtre anti-spoiler servent à organiser la lecture. Ne leur confiez aucun secret. En cas d’erreur de sauvegarde, copiez votre texte ailleurs avant de fermer la fenêtre.
 
@@ -36,12 +49,12 @@ Après `npm ci`, lancez ces commandes depuis la racine du dépôt. Chacune doit 
 
 Pour appliquer les corrections de formatage, utilisez `npm run format`. Cette commande modifie les fichiers ciblés par Prettier.
 
-Pour vérifier la sauvegarde dans la fenêtre Tauri, ajoutez une phrase à une scène et attendez la confirmation de l’enregistrement. Fermez l’application, relancez-la avec `npm run tauri -- dev` et rouvrez la scène. La phrase doit apparaître au même endroit, accents et ponctuation compris.
+Pour vérifier la sauvegarde dans la fenêtre Tauri, ajoutez une phrase à une scène et attendez la confirmation de l’enregistrement. Fermez l’application, relancez-la avec `npm run tauri -- dev` et, si vous avez modifié une copie, sélectionnez-la dans « Mes projets » avant de rouvrir la scène. La phrase doit apparaître au même endroit, accents et ponctuation compris.
 
 Les cibles de distribution sont un installateur NSIS pour Windows, un paquet `.deb` et un binaire pour Linux. Le binaire Linux nécessite WebKitGTK 4.1 sur la machine cible. Consultez le [guide de publication](docs/release.md) pour la préparation des versions.
 
 ## Suite envisagée
 
-La priorité est de pouvoir exporter l’intégralité d’un projet au format `.scriptoria` puis le réimporter fidèlement. Les graphes de relations, les cartes, la gestion de plusieurs projets et un Cloud optionnel restent à l’étude.
+L’édition de graphes de relations et de cartes ainsi qu’un Cloud optionnel restent à l’étude.
 
 [Architecture et scénarios de validation](docs/architecture.md) · [Historique des versions](CHANGELOG.md)

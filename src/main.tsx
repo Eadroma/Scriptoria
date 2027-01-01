@@ -14,6 +14,7 @@ import {
   EyeOff,
   Eye,
   Feather,
+  Library,
   Expand,
   Shrink,
   Maximize2,
@@ -27,7 +28,9 @@ import {
   UserRound,
   Compass,
 } from "lucide-react";
-import { load, createWriter } from "./persistence";
+import { load, writerFor } from "./persistence";
+import { ProjectLibrary } from "./ProjectLibrary";
+import { original, type Project, type SaveStatus } from "./projects";
 import {
   type Workspace,
   type Scene,
@@ -40,8 +43,7 @@ import {
 } from "./model";
 import "./styles.css";
 
-type Panel = "notes" | "map" | "search" | "add" | "bio" | null;
-type Status = "ready" | "saving" | "saved" | "error";
+type Panel = "notes" | "map" | "search" | "add" | "bio" | "library" | null;
 
 function Modal({
   title,
@@ -72,9 +74,37 @@ function Modal({
   );
 }
 
-function Studio({ project }: { project: Workspace }) {
-  const [data, setData] = useState(project);
-  const [status, setStatus] = useState<Status>("ready");
+interface Manuscript {
+  project: Project;
+  workspace: Workspace;
+}
+
+function App({ initial }: { initial: Workspace }) {
+  const [opened, setOpened] = useState<Manuscript>({
+    project: original,
+    workspace: initial,
+  });
+  // Remount the editor only once the next document has loaded and validated.
+  // This isolates the writer, selections and undo history of each project.
+  return (
+    <Studio
+      key={opened.project.id}
+      {...opened}
+      onOpen={(project, workspace) => setOpened({ project, workspace })}
+    />
+  );
+}
+
+function Studio({
+  project,
+  workspace,
+  onOpen,
+}: Manuscript & { onOpen: (project: Project, workspace: Workspace) => void }) {
+  const [data, setData] = useState(workspace);
+  const [status, setStatus] = useState<SaveStatus>("ready");
+  useEffect(() => {
+    document.title = "Scriptoria · " + project.title;
+  }, [project.title]);
   const [focus, setFocus] = useState(false);
   const [left, setLeft] = useState(innerWidth >= 1180);
   const [right, setRight] = useState(innerWidth >= 960);
@@ -90,7 +120,7 @@ function Studio({ project }: { project: Workspace }) {
   const [name, setName] = useState("");
   const [size, setSize] = useState(20);
   const editor = useRef<HTMLTextAreaElement>(null);
-  const save = useRef(createWriter());
+  const [save] = useState(() => writerFor(project.id));
   const scene = data.scenes.find((s) => s.id === data.active)!;
   const group = data.scenes.filter((s) => s.chapter === scene.chapter);
   const number = group.indexOf(scene) + 1;
@@ -103,9 +133,7 @@ function Studio({ project }: { project: Workspace }) {
   function update(next: Workspace) {
     setData(next);
     setStatus("saving");
-    void save.current(JSON.stringify(next), (ok) =>
-      setStatus(ok ? "saved" : "error"),
-    );
+    void save(JSON.stringify(next), (ok) => setStatus(ok ? "saved" : "error"));
   }
   function jump(s: Scene, needle = "") {
     setPanel(null);
@@ -185,8 +213,19 @@ function Studio({ project }: { project: Workspace }) {
         >
           <PanelLeft />
         </button>
+        <button
+          className="project-switch"
+          title={"Mes projets · " + project.title}
+          aria-label={"Mes projets · " + project.title}
+          aria-haspopup="dialog"
+          onClick={() => show("library")}
+        >
+          <Library />
+          <b>{project.title}</b>
+          <ChevronDown />
+        </button>
         <div className="crumb">
-          Les Marées de verre <ChevronRight />{" "}
+          <ChevronRight />
           <span>Chapitre {scene.chapter}</span>
         </div>
         <nav>
@@ -475,7 +514,21 @@ function Studio({ project }: { project: Workspace }) {
           )}
         </span>
       </footer>
-      {panel && (
+      {panel === "library" && (
+        <ProjectLibrary
+          project={project}
+          data={data}
+          status={status}
+          draft={data.scenes.find((s) => drafts.get(s.id)?.trim())}
+          onOpen={onOpen}
+          onClose={() => setPanel(null)}
+          onDraft={(target) => {
+            update({ ...data, active: target.id });
+            show("notes");
+          }}
+        />
+      )}
+      {panel && panel !== "library" && (
         <Modal
           title={
             {
@@ -626,8 +679,8 @@ function Studio({ project }: { project: Workspace }) {
 
 async function start() {
   try {
-    const project = await load();
-    root.render(<Studio project={project} />);
+    const initial = await load(original.id);
+    root.render(<App initial={initial} />);
   } catch {
     root.render(
       <div className="failed">

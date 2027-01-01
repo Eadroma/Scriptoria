@@ -1,0 +1,126 @@
+.project-switch {
+  color: var(--green);
+  background: #e9efe9;
+  font-weight: 750;
+  font-size: 13px;
+  min-width: 0;
+  padding-inline: 12px;
+}
+.project-switch b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 19vw;
+}
+.project-switch:hover {
+  background: #dce7df;
+}
+.library-list {
+  margin: 12px 0 20px;
+  overflow: auto;
+  max-height: 23vh;
+}
+.library-list button {
+  width: 100%;
+  text-align: left;
+  padding: 12px;
+  gap: 12px;
+}
+.library-list button span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.library-list [aria-current] {
+  background: #e5eee7;
+  color: var(--green);
+  opacity: 1;
+  font-weight: 750;
+}
+.library-list small {
+  font-weight: 700;
+}
+.library section p {
+  margin: 12px 0;
+  font-size: 13px;
+}
+.library .transfers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+.transfers button:not(.solid) {
+  color: var(--green);
+  border: 1px solid #b9bdb0;
+  padding: 10px 14px;
+}
+.library [role="status"]:not(:empty) {
+  margin-top: 14px;
+  background: #f3efe6;
+  padding: 12px;
+  line-height: 1.5;
+  border-radius: 6px;
+  color: var(--green);
+}
+.library .action,
+.library .error {
+  margin: 12px 0 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 959px) {
+  .project-switch b {
+    max-width: 14vw;
+  }
+}
+@media (max-width: 670px) {
+  .project-switch b,
+  .project-switch svg:last-child {
+    display: none;
+  }
+}
+.library {
+  width: min(94%, 610px);
+  max-height: 93vh;
+}
+.library .target {
+  font-size: 14px;
+  color: var(--green);
+}
+.library [role="status"] .row {
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.library [role="status"] button {
+  flex-shrink: 0;
+}
+@media (max-height: 760px) {
+  .library {
+    padding: 18px 24px;
+  }
+  .library .row {
+    margin-bottom: 10px;
+  }
+  .library-list {
+    max-height: 22vh;
+    margin: 8px 0;
+  }
+  .library-list button {
+    padding: 9px;
+  }
+  .library section {
+    margin: 12px 0;
+    padding-top: 12px;
+  }
+  .library section p,
+  .library [role="status"]:not(:empty) {
+    margin: 8px 0;
+    line-height: 1.45;
+  }
+  .library .transfers {
+    margin-top: 12px;
+  }
+  .library [role="status"]:not(:empty) {
+    padding: 8px 12px;
+    margin-bottom: 0;
+  }
+}
