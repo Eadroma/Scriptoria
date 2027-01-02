@@ -124,3 +124,16 @@
     margin-bottom: 0;
   }
 }
+
+.library form label {
+  font-weight: 700;
+}
+.library form input {
+  margin-bottom: 4px;
+}
+.library form small {
+  color: var(--green);
+}
+.library .target {
+  overflow-wrap: anywhere;
+}

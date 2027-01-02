@@ -8,11 +8,19 @@ L’[alpha publiée v0.1.0-alpha.1](https://github.com/Eadroma/Scriptoria/releas
 
 ![Atelier Scriptoria ouvert sur une scène du roman Les Marées de verre](site/apercu.png)
 
-## Projets locaux et archives en préparation
+## Écrire un nouveau roman sur ordinateur
 
-La branche `feat/project-archives` prépare le parcours suivant pour l’application de bureau. Les paquets de l’alpha publiée ne proposent pas encore ces opérations.
+La création de romans et les échanges d’archives sont disponibles dans Scriptoria Desktop exécuté depuis les sources. L’alpha téléchargeable `v0.1.0-alpha.1` et la démo du navigateur ne proposent pas ces fonctions.
 
-À chaque démarrage, Scriptoria ouvre le projet d’origine, **Les Marées de verre**, même si vous travailliez sur une copie à la fermeture.
+Cliquez sur le titre pour ouvrir « Mes projets », puis choisissez « Nouveau roman ». Saisissez un titre unique et cliquez sur « Créer le roman ». Les espaces en début et fin de titre sont retirés. Le titre doit compter de 1 à 160 caractères. Les caractères de contrôle et les titres déjà utilisés sont refusés.
+
+Vous commencez dans « Chapitre 1 » avec une première scène vide, « Scène 1 », sans texte ni ressources de démonstration. Vous pouvez ajouter et renommer des chapitres et des scènes. Chaque nouveau chapitre commence avec une scène vide.
+
+À chaque démarrage, Scriptoria ouvre le projet d’origine, **Les Marées de verre**, même si vous travailliez sur un autre roman à la fermeture. Pour le retrouver, cliquez sur le titre puis sélectionnez votre roman dans « Mes projets ».
+
+## Exporter et importer une archive depuis la version source
+
+Les romans vierges utilisent le format v2. La démonstration et ses copies conservent le format v1.
 
 1. Cliquez sur le bouton qui affiche le titre du projet en haut de la fenêtre pour ouvrir « Mes projets ». Si une idée est encore en brouillon dans le coffre, rangez-la et attendez la fin de l’enregistrement.
 2. Cliquez sur « Exporter le projet ». Choisissez un dossier privé non synchronisé et donnez un nouveau nom au fichier `.scriptoria`. Scriptoria refuse d’écraser un fichier existant. Cette archive ZIP contient jusqu’à dix états du projet ouvert, état actuel compris.
@@ -49,7 +57,7 @@ Après `npm ci`, lancez ces commandes depuis la racine du dépôt. Chacune doit 
 
 Pour appliquer les corrections de formatage, utilisez `npm run format`. Cette commande modifie les fichiers ciblés par Prettier.
 
-Pour vérifier la sauvegarde dans la fenêtre Tauri, ajoutez une phrase à une scène et attendez la confirmation de l’enregistrement. Fermez l’application, relancez-la avec `npm run tauri -- dev` et, si vous avez modifié une copie, sélectionnez-la dans « Mes projets » avant de rouvrir la scène. La phrase doit apparaître au même endroit, accents et ponctuation compris.
+Pour vérifier la sauvegarde dans la fenêtre Tauri, ajoutez une phrase à une scène et attendez la confirmation de l’enregistrement. Fermez l’application, relancez-la avec `npm run tauri -- dev` et, si vous avez modifié un autre projet que la démo, sélectionnez-le dans « Mes projets » avant de rouvrir la scène. La phrase doit apparaître au même endroit, accents et ponctuation compris.
 
 Les cibles de distribution sont un installateur NSIS pour Windows, un paquet `.deb` et un binaire pour Linux. Le binaire Linux nécessite WebKitGTK 4.1 sur la machine cible. Consultez le [guide de publication](docs/release.md) pour la préparation des versions.
 

@@ -1,4 +1,4 @@
-//! Portable Scriptoria v1 archives. Only the exact set of known files is read,
+//! Portable Scriptoria v1 (demo) and v2 (novel) archives. Only the exact set of known files is read,
 //! never a destination constructed from an untrusted ZIP entry. See docs/format.md.
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -17,7 +17,7 @@ const INVALID: &str = "Archive Scriptoria invalide, incomplète ou endommagée."
 const BAD_SCHEMA: &str = "Projet incompatible ou liens entre scènes et notes invalides.";
 const WRITE_ERROR: &str = "Export impossible. Vérifiez le dossier et l’espace disponible.";
 
-const CHAPTERS: [&str; 7] = [
+const DEMO_CHAPTERS: [&str; 7] = [
     "Le dernier passeur",
     "La baie d’Argent",
     "Une lettre de sel",
@@ -50,7 +50,7 @@ Carte disponible à partir de la scène `4a`.
 - III · Le large — chapitres 6 et 7
 ";
 
-const STATIC_FILES: [(&str, &[u8]); 3] = [
+const DEMO_FILES: [(&str, &[u8]); 3] = [
     ("universe.md", UNIVERSE.as_bytes()),
     (
         "assets/maelle.svg",
@@ -106,6 +106,8 @@ struct Entry {
 #[serde(deny_unknown_fields)]
 struct Project {
     version: u8,
+    #[serde(default, deserialize_with = "chapter_titles")]
+    chapters: Option<Vec<String>>,
     #[serde(deserialize_with = "objects")]
     scenes: Vec<Scene>,
     active: String,
@@ -132,25 +134,58 @@ struct Note {
     _body: String,
 }
 
+// Absent for v1. A present field must be an array, never an explicit null.
+fn chapter_titles<'de, D: serde::Deserializer<'de>>(
+    de: D,
+) -> Result<Option<Vec<String>>, D::Error> {
+    Vec::deserialize(de).map(Some)
+}
+
+pub(crate) const MAX_TITLE: usize = 160;
+
+pub(crate) fn trim_title(title: &str) -> &str {
+    // Match String.trim() in the editor, including a leading Unicode BOM.
+    title.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
+}
+
+pub(crate) fn valid_title(title: &str) -> bool {
+    valid_legacy_title(title) && trim_title(title) == title
+}
+
+// Keep the original v1 manifest rules, including the historic trim behavior.
+fn valid_legacy_title(title: &str) -> bool {
+    !title.is_empty()
+        && title.trim() == title
+        && !title.chars().any(char::is_control)
+        && title.chars().count() <= MAX_TITLE
+}
+
 fn decode(raw: &str) -> Result<Project, String> {
     if raw.len() > MAX_DOCUMENT {
         return Err("Une révision dépasse 16 Mio.".into());
     }
     let project: Project = object(raw)?;
+    let count = match (project.version, &project.chapters) {
+        (1, None) => DEMO_CHAPTERS.len(),
+        (2, Some(titles)) if !titles.is_empty() && titles.iter().all(|t| valid_title(t)) => {
+            titles.len()
+        }
+        _ => return Err(BAD_SCHEMA.into()),
+    };
     let mut ids = HashSet::new();
     let mut chapter = 0;
     for scene in &project.scenes {
         if scene.id.is_empty()
             || !ids.insert(&scene.id)
-            || !(1..=CHAPTERS.len()).contains(&scene.chapter)
+            || !(1..=count).contains(&scene.chapter)
             || !(chapter..=chapter + 1).contains(&scene.chapter)
+            || (project.version == 2 && !valid_title(&scene.title))
         {
             return Err(BAD_SCHEMA.into());
         }
         chapter = scene.chapter;
     }
-    if project.version != 1
-        || chapter != CHAPTERS.len()
+    if chapter != count
         || !ids.contains(&project.active)
         || project.notes.iter().any(|note| !ids.contains(&note.scene))
     {
@@ -159,37 +194,47 @@ fn decode(raw: &str) -> Result<Project, String> {
     Ok(project)
 }
 
-pub(crate) fn validate_document(raw: &str) -> Result<(), String> {
-    decode(raw).map(drop)
+/// Return the verified schema so a loaded project cannot change versions on save.
+pub(crate) fn validate_document(raw: &str) -> Result<u8, String> {
+    decode(raw).map(|p| p.version)
 }
 
-fn validate(title: &str, revisions: &[String]) -> Result<String, String> {
-    if title.is_empty()
-        || title.trim() != title
-        || title.chars().count() > 160
-        || title.chars().any(char::is_control)
-        || !(1..=MAX_REVISIONS).contains(&revisions.len())
-    {
+fn validate(title: &str, revisions: &[String]) -> Result<(u8, String), String> {
+    if !(1..=MAX_REVISIONS).contains(&revisions.len()) {
         return Err(BAD_SCHEMA.into());
     }
     let (latest, history) = revisions.split_last().ok_or(BAD_SCHEMA)?;
+    let project = decode(latest)?;
+    let title_ok = if project.version == 1 {
+        valid_legacy_title(title)
+    } else {
+        valid_title(title)
+    };
+    if !title_ok {
+        return Err(BAD_SCHEMA.into());
+    }
     for raw in history {
-        validate_document(raw)?;
+        if validate_document(raw)? != project.version {
+            return Err(BAD_SCHEMA.into());
+        }
     }
     let mut manuscript = format!("# {title}\n");
     let mut chapter = 0;
-    for scene in decode(latest)?.scenes {
+    for scene in project.scenes {
         if chapter != scene.chapter {
             chapter = scene.chapter;
-            manuscript.push_str(&format!(
-                "\n## Chapitre {} — {}\n",
-                chapter,
-                CHAPTERS[chapter - 1]
-            ));
+            match &project.chapters {
+                Some(titles) => manuscript.push_str(&format!("\n## {}\n", titles[chapter - 1])),
+                None => manuscript.push_str(&format!(
+                    "\n## Chapitre {} — {}\n",
+                    chapter,
+                    DEMO_CHAPTERS[chapter - 1]
+                )),
+            }
         }
         manuscript.push_str(&format!("\n### {}\n\n{}\n", scene.title, scene.text));
     }
-    Ok(manuscript)
+    Ok((project.version, manuscript))
 }
 
 fn revision_path(index: usize) -> String {
@@ -209,13 +254,13 @@ fn put(zip: &mut ZipWriter<&mut File>, name: &str, data: &[u8]) -> Result<(), St
 /// Finish and sync the ZIP before exposing it under the user-selected name.
 /// A concurrent writer winning the same name must never be overwritten.
 pub fn write(path: &Path, title: &str, revisions: &[String]) -> Result<(), String> {
-    let manuscript = validate(title, revisions)?;
+    let (version, manuscript) = validate(title, revisions)?;
     let mut temp = tempfile::NamedTempFile::new_in(path.parent().ok_or(WRITE_ERROR)?)
         .map_err(|_| WRITE_ERROR)?;
     let mut zip = ZipWriter::new(temp.as_file_mut());
     let mut manifest = Manifest {
         format: "scriptoria".into(),
-        version: 1,
+        version,
         title: title.into(),
         revisions: revisions.len(),
         files: Vec::new(),
@@ -235,8 +280,10 @@ pub fn write(path: &Path, title: &str, revisions: &[String]) -> Result<(), Strin
         revisions.last().ok_or(BAD_SCHEMA)?.as_bytes(),
     )?;
     add("manuscript.md", manuscript.as_bytes())?;
-    for (name, data) in STATIC_FILES {
-        add(name, data)?;
+    if version == 1 {
+        for (name, data) in DEMO_FILES {
+            add(name, data)?;
+        }
     }
     put(
         &mut zip,
@@ -272,7 +319,7 @@ fn open(path: &Path) -> Result<ZipArchive<File>, String> {
     if &footer[..8] != b"PK\x05\x06\0\0\0\0"
         || footer[20..] != [0, 0]
         || footer[8..10] != footer[10..12]
-        || !(7..=6 + MAX_REVISIONS).contains(&count)
+        || !(4..=6 + MAX_REVISIONS).contains(&count)
         || size > 4096
         || start + size != end
     {
@@ -347,10 +394,14 @@ pub fn read(path: &Path) -> Result<(String, Vec<String>), String> {
     let raw = bytes(&mut zip, "manifest.json", MAX_MANIFEST)?;
     let manifest: Manifest =
         object(std::str::from_utf8(&raw).map_err(|_| INVALID)?).map_err(|_| INVALID)?;
+    let fixed_files = match manifest.version {
+        1 => &DEMO_FILES[..],
+        2 => &[],
+        _ => return Err(INVALID.into()),
+    };
     if manifest.format != "scriptoria"
-        || manifest.version != 1
         || !(1..=MAX_REVISIONS).contains(&manifest.revisions)
-        || zip.len() != manifest.revisions + 6
+        || zip.len() != manifest.revisions + 3 + fixed_files.len()
         || manifest.files.len() + 1 != zip.len()
     {
         return Err(INVALID.into());
@@ -369,13 +420,14 @@ pub fn read(path: &Path) -> Result<(String, Vec<String>), String> {
         let data = get(&revision_path(index), MAX_DOCUMENT)?;
         revisions.push(String::from_utf8(data).map_err(|_| INVALID)?);
     }
-    let manuscript = validate(&manifest.title, &revisions)?;
-    if get("project.json", MAX_DOCUMENT)? != revisions.last().ok_or(INVALID)?.as_bytes()
+    let (version, manuscript) = validate(&manifest.title, &revisions)?;
+    if version != manifest.version
+        || get("project.json", MAX_DOCUMENT)? != revisions.last().ok_or(INVALID)?.as_bytes()
         || get("manuscript.md", 17 * MIB)? != manuscript.as_bytes()
     {
         return Err(INVALID.into());
     }
-    for (name, data) in STATIC_FILES {
+    for &(name, data) in fixed_files {
         if get(name, data.len())? != data {
             return Err(INVALID.into());
         }
@@ -402,6 +454,132 @@ mod tests {
             .collect();
         json!({"version":1,"scenes":scenes,"active":"3","guarded":true,
             "notes":[{"scene":"2","body":"Écume, été 🌙"}]})
+    }
+
+    fn novel(count: usize) -> Value {
+        let titles: Vec<_> = (1..=count).map(|i| format!("Voyage {i}")).collect();
+        let scenes: Vec<_> = (1..=count)
+            .map(|i| json!({"chapter":i, "id":i.to_string(), "title":format!("Départ {i}"), "text":"新しい朝"}))
+            .collect();
+        json!({"version":2,"chapters":titles,"scenes":scenes,"active":"1",
+            "notes":[{"scene":"1","body":"Coffre"}],"guarded":true})
+    }
+
+    #[test]
+    fn novels_only_export_their_own_chapters_and_text() {
+        let dir = tempfile::tempdir().unwrap();
+        for count in [1, 8] {
+            let path = dir.path().join(format!("roman-{count}.scriptoria"));
+            let documents = vec![novel(count).to_string()];
+            write(&path, TITLE, &documents).unwrap();
+            assert_eq!(read(&path).unwrap(), (TITLE.into(), documents));
+            let mut zip = open(&path).unwrap();
+            assert_eq!(zip.len(), 4);
+            for name in [
+                "project.json",
+                "revisions/01.json",
+                "manifest.json",
+                "manuscript.md",
+            ] {
+                assert!(zip.by_name(name).is_ok());
+            }
+            let manifest: Manifest =
+                serde_json::from_slice(&bytes(&mut zip, "manifest.json", MAX_MANIFEST).unwrap())
+                    .unwrap();
+            assert_eq!(manifest.version, 2);
+            let mut expected = format!("# {TITLE}\n");
+            for i in 1..=count {
+                expected.push_str(&format!("\n## Voyage {i}\n\n### Départ {i}\n\n新しい朝\n"));
+            }
+            assert_eq!(
+                bytes(&mut zip, "manuscript.md", MIB).unwrap(),
+                expected.as_bytes()
+            );
+        }
+    }
+
+    #[test]
+    fn schema_requires_a_complete_ordered_plan_and_consistent_versions() {
+        let mut v1 = project();
+        // Historical scene titles were unrestricted.
+        v1["scenes"][0]["title"] = json!("  ");
+        assert_eq!(validate_document(&v1.to_string()).unwrap(), 1);
+        for extra in [json!([]), json!(null), json!(["Titre"])] {
+            v1["chapters"] = extra;
+            assert!(validate_document(&v1.to_string()).is_err());
+        }
+        for (field, val) in [
+            ("/version", json!(1)),
+            ("/version", json!(3)),
+            ("/chapters", json!(null)),
+            ("/chapters", json!([])),
+            ("/chapters", json!(["A", "B", "C", "Sans scène"])),
+            ("/scenes/1/chapter", json!(3)),
+            ("/scenes/2/chapter", json!(2)),
+            ("/scenes/0/chapter", json!(0)),
+            ("/scenes/2/chapter", json!(4)),
+            ("/scenes/1/id", json!("1")),
+            ("/notes/0/scene", json!("4")),
+            ("/active", json!("4")),
+            ("/notes", json!([["1", "B"]])),
+        ] {
+            let mut data = novel(3);
+            *data.pointer_mut(field).unwrap() = val;
+            assert!(validate_document(&data.to_string()).is_err(), "{field}");
+        }
+        for field in ["/chapters/0", "/scenes/0/title"] {
+            let mut data = novel(1);
+            for bad in [
+                "",
+                " ",
+                "\u{a0}fin",
+                "a\u{2003}",
+                "a\u{feff}",
+                "\u{feff}début",
+                "dé\nbut",
+                "\u{85}",
+                &"🌊".repeat(161),
+            ] {
+                *data.pointer_mut(field).unwrap() = json!(bad);
+                assert!(
+                    validate_document(&data.to_string()).is_err(),
+                    "{field} {bad:?}"
+                );
+            }
+            *data.pointer_mut(field).unwrap() = json!("🌊".repeat(160));
+            assert_eq!(validate_document(&data.to_string()).unwrap(), 2);
+        }
+    }
+
+    #[test]
+    fn rejects_mixed_histories_and_disguised_archives() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("mix.scriptoria");
+        let v1 = project().to_string();
+        let v2 = novel(1).to_string();
+        assert!(write(&path, TITLE, &[v1.clone(), v2.clone()]).is_err());
+        assert!(write(&path, TITLE, &[v2.clone(), v1.clone()]).is_err());
+        assert!(!path.exists());
+        write(&path, TITLE, &[v2, novel(8).to_string()]).unwrap();
+        assert!(read(&path).is_ok());
+        alter(&path, |manifest, contents| {
+            contents[0] = v1.into_bytes();
+            manifest.files[0].sha256 = digest(&contents[0]);
+        });
+        assert!(read(&path).is_err());
+        let path = dir.path().join("faux.scriptoria");
+        write(&path, TITLE, &[novel(1).to_string()]).unwrap();
+        alter(&path, |manifest, contents| {
+            manifest.version = 1;
+            for (name, data) in DEMO_FILES {
+                manifest.files.push(Entry {
+                    path: name.into(),
+                    sha256: digest(data),
+                });
+                contents.push(data.to_vec());
+            }
+        });
+        assert!(read(&path).is_err());
     }
 
     fn fixture() -> (tempfile::TempDir, std::path::PathBuf) {

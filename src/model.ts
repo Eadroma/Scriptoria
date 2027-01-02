@@ -8,13 +8,16 @@ export interface Note {
   scene: string;
   body: string;
 }
-export interface Workspace {
-  version: 1;
+interface Manuscript {
   scenes: Scene[];
   active: string;
   notes: Note[];
   guarded: boolean;
 }
+export type Novel = Manuscript & { version: 2; chapters: string[] };
+export type Demo = Manuscript & { version: 1 };
+export type Workspace = Demo | Novel;
+
 export const chapters = [
   "Le dernier passeur",
   "La baie d’Argent",
@@ -29,7 +32,7 @@ export const acts = [
   { title: "II · Le retour", chapters: [4, 5] },
   { title: "III · Le large", chapters: [6, 7] },
 ];
-export const initial: Workspace = {
+export const initial: Demo = {
   version: 1,
   scenes: [
     {
@@ -106,10 +109,30 @@ Elle déplia lentement la feuille et la lissa du plat de la main. Le trait rouge
   guarded: true,
 };
 
+// Match the desktop format: Unicode scalars and no surrounding whitespace or BOM.
+export function validTitle(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.trim() === value &&
+    !/[\p{Cc}\p{Cs}]/u.test(value) &&
+    value.length <= 320 &&
+    [...value].length <= 160
+  );
+}
+
+// Check controls before trimming so a pasted tab cannot silently disappear.
+export function cleanTitle(value: string) {
+  if (/\p{Cc}/u.test(value)) return "";
+  const trimmed = value.trim();
+  return validTitle(trimmed) ? trimmed : "";
+}
+
 function sceneValid(value: unknown): value is Scene {
   return (
     typeof value === "object" &&
     value !== null &&
+    Object.keys(value).length === 4 &&
     "id" in value &&
     typeof value.id === "string" &&
     value.id.length > 0 &&
@@ -120,8 +143,68 @@ function sceneValid(value: unknown): value is Scene {
     "chapter" in value &&
     typeof value.chapter === "number" &&
     Number.isInteger(value.chapter) &&
-    value.chapter >= 1 &&
-    value.chapter <= chapters.length
+    value.chapter >= 1
+  );
+}
+
+function validPlan(scenes: Scene[], chapterCount: number): boolean {
+  // A chapter may repeat or advance by exactly one. This single pass
+  // checks that every chapter has a scene, without quadratic lookups.
+  let previous = 0;
+  for (const scene of scenes) {
+    if (scene.chapter < previous || scene.chapter > previous + 1) return false;
+    previous = scene.chapter;
+  }
+  return previous === chapterCount;
+}
+
+function workspace(value: unknown): value is Workspace {
+  if (
+    typeof value !== "object" ||
+    !value ||
+    !("scenes" in value) ||
+    !Array.isArray(value.scenes) ||
+    !value.scenes.every(sceneValid) ||
+    !("active" in value) ||
+    typeof value.active !== "string" ||
+    !("notes" in value) ||
+    !Array.isArray(value.notes) ||
+    !("guarded" in value) ||
+    typeof value.guarded !== "boolean" ||
+    !("version" in value)
+  )
+    return false;
+  const ids = new Set(value.scenes.map((s) => s.id));
+  const validNote = (note: unknown): note is Note =>
+    typeof note === "object" &&
+    !!note &&
+    Object.keys(note).length === 2 &&
+    "scene" in note &&
+    typeof note.scene === "string" &&
+    ids.has(note.scene) &&
+    "body" in note &&
+    typeof note.body === "string";
+  if (
+    ids.size !== value.scenes.length ||
+    !ids.has(value.active) ||
+    !value.notes.every(validNote)
+  )
+    return false;
+  if (value.version === 1) {
+    return (
+      Object.keys(value).length === 5 &&
+      validPlan(value.scenes, chapters.length)
+    );
+  }
+  return (
+    value.version === 2 &&
+    Object.keys(value).length === 6 &&
+    "chapters" in value &&
+    Array.isArray(value.chapters) &&
+    value.chapters.length > 0 &&
+    value.chapters.every(validTitle) &&
+    validPlan(value.scenes, value.chapters.length) &&
+    value.scenes.every((s) => validTitle(s.title))
   );
 }
 
@@ -129,48 +212,8 @@ function sceneValid(value: unknown): value is Scene {
 export function decode(raw: string | null): Workspace {
   if (raw === null) return initial;
   const data: unknown = JSON.parse(raw);
-  if (
-    typeof data === "object" &&
-    data !== null &&
-    "version" in data &&
-    data.version === 1 &&
-    "scenes" in data &&
-    Array.isArray(data.scenes) &&
-    data.scenes.every(sceneValid) &&
-    "active" in data &&
-    typeof data.active === "string" &&
-    "guarded" in data &&
-    typeof data.guarded === "boolean" &&
-    "notes" in data &&
-    Array.isArray(data.notes)
-  ) {
-    const scenes: Scene[] = data.scenes;
-    const ids = new Set(scenes.map((s) => s.id));
-    const valid = (v: unknown): v is Note =>
-      typeof v === "object" &&
-      v !== null &&
-      "scene" in v &&
-      typeof v.scene === "string" &&
-      ids.has(v.scene) &&
-      "body" in v &&
-      typeof v.body === "string";
-    if (
-      ids.size === scenes.length &&
-      ids.has(data.active) &&
-      chapters.every((_, i) => scenes.some((s) => s.chapter === i + 1)) &&
-      scenes.every((s, i) => s.chapter >= (scenes[i - 1]?.chapter ?? 1)) &&
-      data.notes.every(valid)
-    ) {
-      return {
-        version: 1,
-        scenes,
-        active: data.active,
-        guarded: data.guarded,
-        notes: data.notes,
-      };
-    }
-  }
-  throw new Error("Données locales incompatibles");
+  if (!workspace(data)) throw new Error("Données locales incompatibles");
+  return data;
 }
 
 export function through(data: Workspace) {
@@ -187,13 +230,61 @@ export function addScene(
   id: string,
   title: string,
 ): Workspace {
+  const clean = data.version === 2 ? cleanTitle(title) : title.trim();
   const chapter = data.scenes.find((s) => s.id === data.active)?.chapter;
-  if (!chapter || data.scenes.some((s) => s.id === id) || !title.trim())
+  if (!chapter || !id || data.scenes.some((s) => s.id === id) || !clean)
     return data;
   const index = data.scenes.map((s) => s.chapter).lastIndexOf(chapter) + 1;
   const scenes = [...data.scenes];
-  scenes.splice(index, 0, { chapter, id, title: title.trim(), text: "" });
+  scenes.splice(index, 0, { chapter, id, title: clean, text: "" });
   return { ...data, scenes, active: id };
+}
+
+export function addChapter(data: Novel, id: string, title: string): Novel {
+  const clean = cleanTitle(title);
+  if (!clean || !id || data.scenes.some((s) => s.id === id)) return data;
+  const nextChapters = [...data.chapters, clean];
+  const scene: Scene = {
+    id,
+    chapter: nextChapters.length,
+    title: "Scène 1",
+    text: "",
+  };
+  return {
+    ...data,
+    chapters: nextChapters,
+    scenes: [...data.scenes, scene],
+    active: id,
+  };
+}
+
+export function rename(
+  data: Novel,
+  target: "chapter" | "scene",
+  title: string,
+): Novel {
+  const clean = cleanTitle(title);
+  const active = data.scenes.find((s) => s.id === data.active);
+  if (!clean || !active) return data;
+  if (target === "chapter") {
+    const next = [...data.chapters];
+    next[active.chapter - 1] = clean;
+    return { ...data, chapters: next };
+  }
+  return {
+    ...data,
+    scenes: data.scenes.map((s) => (s === active ? { ...s, title: clean } : s)),
+  };
+}
+
+export function search(data: Workspace, query: string) {
+  const titles = data.version === 2 ? data.chapters : chapters;
+  const needle = query.toLowerCase();
+  return through(data).filter((s) =>
+    [s.title, titles[s.chapter - 1] ?? "", s.text].some((text) =>
+      text.toLowerCase().includes(needle),
+    ),
+  );
 }
 
 export function names(text: string) {
