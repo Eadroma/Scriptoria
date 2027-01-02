@@ -2,15 +2,19 @@
 
 L’alpha publiée de [Scriptoria](../README.md) (`v0.1.0-alpha.1`) utilise un seul espace de travail local. Le parcours de référence suit une scène des **Marées de verre**, la fiche consultée pendant l’écriture et les informations que l’auteur souhaite garder en réserve.
 
-## Projets et archives sur la branche en préparation
+## Projets et archives dans la version source
 
-Sur la branche `feat/project-archives`, [Scriptoria](../src/main.tsx) charge le projet d’origine à chaque démarrage. Le bouton du titre en haut de la fenêtre ouvre « Mes projets » pour choisir une copie. Les lectures, les écritures et l’export doivent porter sur ce projet. Le [sélecteur de projets](../src/ProjectLibrary.tsx) bloque le changement de projet, l’import et l’export pendant une sauvegarde, après un échec d’enregistrement ou en présence d’un brouillon dans le coffre. Les lectures et écritures SQLite utilisent l’identifiant du projet.
+[Scriptoria](../src/main.tsx) charge le projet d’origine à chaque démarrage. Le bouton du titre en haut de la fenêtre ouvre « Mes projets » pour choisir un roman ou une copie. Les lectures, les écritures et l’export doivent porter sur ce projet. Le [sélecteur de projets](../src/ProjectLibrary.tsx) bloque le changement de projet, l’import et l’export pendant une sauvegarde, après un échec d’enregistrement ou en présence d’un brouillon dans le coffre. Les lectures et écritures SQLite utilisent l’identifiant du projet.
+
+Dans « Mes projets », « Nouveau roman » lance la création sur ordinateur. Le [client](../src/projects.ts) appelle `create_project({title})`. Rust retire les espaces aux extrémités, refuse les caractères de contrôle et vérifie que le titre nettoyé contient de 1 à 160 valeurs scalaires Unicode. Le [stockage](../src-tauri/src/workspace.rs) vérifie la disponibilité du titre et insère le projet et sa première révision dans une même transaction. Un doublon est refusé.
+
+La commande renvoie `{id, title}`. Le client charge ensuite le document avec `load(entry.id)` avant de l’ouvrir. Si ce chargement échoue, « Réessayer l’ouverture » permet de reprendre sans créer de doublon. Le document v2 contient « Chapitre 1 », une « Scène 1 » active et vide, aucune note et le filtre activé. Le modèle permet d’ajouter et de renommer chapitres et scènes.
 
 L’[archive `.scriptoria`](format.md) est un instantané ZIP non chiffré du projet sélectionné. Elle transporte le contenu actuel et son historique local limité à dix états au total, état courant inclus. Une note du coffre ou un passage supprimé peut donc rester lisible dans le fichier. Le filtre anti-spoiler agit sur l’affichage et ne retire rien de l’archive.
 
 Choisissez un dossier privé non synchronisé et un nom de fichier inédit. L’export refuse d’écraser un fichier existant.
 
-Le [module Rust d’archivage](../src-tauri/src/archive.rs) écrit le dernier état dans `project.json` et les états conservés dans `revisions/`. Le dernier état apparaît donc deux fois sans compter comme une révision supplémentaire. Le ZIP contient aussi un manifeste, le manuscrit en Markdown et les ressources fixes de l’univers de démonstration. La carte fournie est une illustration statique.
+Le [module Rust d’archivage](../src-tauri/src/archive.rs) écrit le dernier état dans `project.json` et les états conservés dans `revisions/`. Le dernier état apparaît donc deux fois sans compter comme une révision supplémentaire. Le ZIP contient aussi un manifeste et le manuscrit en Markdown. En v2, les titres des chapitres proviennent de `chapters`. Seule la v1 de démonstration ajoute les ressources fixes de son univers.
 
 Après validation de l’archive, l’import crée un projet local indépendant et insère ses révisions dans la même transaction SQLite. Le projet actif reste ouvert. Pour passer à la copie, cliquez sur « Ouvrir la copie » après l’import ou sélectionnez-la plus tard dans « Mes projets ». Conserver l’original et une sauvegarde distincte tant que la copie n’a pas été vérifiée. La démo du navigateur n’offre pas d’export.
 
@@ -50,12 +54,15 @@ Ces résultats sont attendus et restent à confirmer sur chaque plateforme. Util
 
 Les tests Rust utilisent des répertoires temporaires. Ils couvrent la réouverture, les documents invalides ou trop volumineux, les écritures concurrentes et l’annulation de la transaction si la suppression des anciennes révisions échoue.
 
-## Validation de la branche en préparation
+## Validation de la version source
 
 Utiliser des données fictives. Pour chaque modification, attendre la confirmation de l’enregistrement avant de poursuivre, sauf lors du test de changement rapide.
 
 | Essai | Manipulation | Résultat attendu |
 | --- | --- | --- |
+| Création | Créer «  Rivages  » via « Mes projets » puis tenter de créer « Rivages » à nouveau. | Le premier projet apparaît sous le titre « Rivages » avec un chapitre et une scène vide. Le doublon est refusé. |
+| Plan v2 | Ajouter un chapitre et une scène, les renommer « Le quai » et « Départ », saisir du texte, exporter puis importer et ouvrir la copie. | Le plan et le texte sont conservés. Le Markdown contient `## Le quai` et `### Départ`. Le ZIP ne contient aucune ressource de démo. |
+| Redémarrage | Quitter après enregistrement du nouveau roman puis relancer Scriptoria. | La démo s’ouvre. Le roman reste accessible par le bouton du titre. |
 | Export sans écrasement | Exporter dans un dossier privé non synchronisé, modifier une scène puis tenter un nouvel export au même emplacement sous le même nom. | Le fichier initial reste intact. Un nouveau nom permet d’exporter le texte modifié. |
 | Aller-retour | Dans le projet d’origine A, ajouter « Écume » sur une nouvelle ligne et une note « Marée basse ». Exporter, puis importer le fichier. | A reste ouvert. Cliquer sur « Ouvrir la copie » pour vérifier que la copie reprend le texte, les sauts de ligne, l’ordre des scènes, la note associée à sa scène et le réglage anti-spoiler. |
 | Indépendance | Remplacer « Écume » par « Brume » dans la copie. Relancer puis cliquer sur le titre en haut pour retrouver la copie dans « Mes projets ». | A s’ouvre au démarrage avec « Écume ». La copie affiche « Brume » une fois sélectionnée. |

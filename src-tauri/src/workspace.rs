@@ -1,8 +1,9 @@
 //! Keep the original three-column revisions table exclusively for the historical
-//! manuscript. Even an older binary pruning that table cannot touch imports.
+//! manuscript. Even an older binary pruning that table cannot touch imports or novels.
 use crate::archive;
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 use serde::Serialize;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 const REVISIONS: i64 = 10;
@@ -19,10 +20,16 @@ pub struct Project {
     title: String,
 }
 
+struct Loaded {
+    id: String,
+    revision: i64,
+    version: u8,
+}
+
 pub struct Workspace {
     path: PathBuf,
-    // None until load succeeds. Zero represents a newly created workspace.
-    loaded: Option<(String, i64)>,
+    // None until load succeeds. Zero represents the unsaved demo.
+    loaded: Option<Loaded>,
 }
 
 #[cfg(unix)]
@@ -116,28 +123,37 @@ impl Workspace {
             )
             .optional()
             .map_err(|_| UNAVAILABLE)?;
-        let (revision, data) = match row {
+        let (revision, version, data) = match row {
             Some((id, data)) => {
-                archive::validate_document(&data)?;
-                (id, Some(data))
+                let version = archive::validate_document(&data)?;
+                if project_id == DEFAULT && version != 1 {
+                    return Err("Format du projet de démonstration invalide.".into());
+                }
+                (id, version, Some(data))
             }
-            None if project_id == DEFAULT => (0, None),
+            None if project_id == DEFAULT => (0, 1, None),
             None => return Err(UNKNOWN.into()),
         };
-        self.loaded = Some((project_id.into(), revision));
+        self.loaded = Some(Loaded {
+            id: project_id.into(),
+            revision,
+            version,
+        });
         Ok(data)
     }
 
-    fn check_revision(&self, project_id: &str, current: i64) -> Result<(), String> {
+    fn check_revision(&self, project_id: &str, current: i64) -> Result<u8, String> {
         match &self.loaded {
-            Some((id, expected)) if id == project_id && *expected == current => Ok(()),
-            Some((id, _)) if id == project_id => Err(CONFLICT.into()),
+            Some(loaded) if loaded.id == project_id && loaded.revision == current => {
+                Ok(loaded.version)
+            }
+            Some(loaded) if loaded.id == project_id => Err(CONFLICT.into()),
             _ => Err("Chargez le projet avant cette opération.".into()),
         }
     }
 
     pub fn save(&mut self, project_id: &str, data: &str) -> Result<(), String> {
-        archive::validate_document(data)?;
+        let version = archive::validate_document(data)?;
         let mut db = self.open()?;
         let tx = db
             .transaction_with_behavior(TransactionBehavior::Immediate)
@@ -151,7 +167,9 @@ impl Workspace {
             .optional()
             .map_err(|_| UNAVAILABLE)?
             .unwrap_or_default();
-        self.check_revision(project_id, current)?;
+        if self.check_revision(project_id, current)? != version {
+            return Err("Impossible de changer le format du projet ouvert.".into());
+        }
         if identical {
             return Ok(());
         }
@@ -165,7 +183,7 @@ impl Workspace {
             )
             .map_err(|_| UNAVAILABLE)?;
         } else {
-            insert_copy_revision(&tx, project_id, data)?;
+            insert_revision(&tx, project_id, data)?;
             tx.execute(
                 "DELETE FROM project_revisions WHERE project_id = ?1 AND id NOT IN
                     (SELECT id FROM project_revisions WHERE project_id = ?1 ORDER BY id DESC LIMIT ?2)",
@@ -174,7 +192,11 @@ impl Workspace {
         }
         let next = tx.last_insert_rowid();
         tx.commit().map_err(|_| UNAVAILABLE)?;
-        self.loaded = Some((project_id.into(), next));
+        self.loaded = Some(Loaded {
+            id: project_id.into(),
+            revision: next,
+            version,
+        });
         Ok(())
     }
 
@@ -213,18 +235,56 @@ impl Workspace {
         self.check_revision(project_id, latest)?;
         revisions.reverse();
         if revisions.is_empty() && project_id == DEFAULT {
+            if archive::validate_document(initial)? != 1 {
+                return Err("Format du projet de démonstration invalide.".into());
+            }
             revisions.push(initial.to_owned());
         }
         archive::write(path, &title, &revisions)
     }
 
+    pub fn create(&self, title: &str) -> Result<Project, String> {
+        let cleaned = archive::trim_title(title);
+        if title.chars().any(char::is_control) || !archive::valid_title(cleaned) {
+            return Err(
+                "Choisissez un titre de 1 à 160 caractères, sans caractères de contrôle.".into(),
+            );
+        }
+        let blank = serde_json::json!({
+            "version": 2, "chapters": ["Chapitre 1"],
+            "scenes": [{"id": "1", "chapter": 1, "title": "Scène 1", "text": ""}],
+            "active": "1", "notes": [], "guarded": true,
+        })
+        .to_string();
+        archive::validate_document(&blank)?;
+        self.insert_project(cleaned, &[blank], false)
+    }
+
     pub fn import(&self, path: &Path) -> Result<Project, String> {
         let (title, revisions) = archive::read(path)?;
+        self.insert_project(&title, &revisions, true)
+    }
+
+    // Serialize the title check with insertion of all revisions. Only load()
+    // should replace the current editing session.
+    fn insert_project(
+        &self,
+        title: &str,
+        revisions: &[String],
+        copy: bool,
+    ) -> Result<Project, String> {
         let mut db = self.open()?;
         let tx = db
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(|_| UNAVAILABLE)?;
-        let title = copy_title(&tx, &title)?;
+        let used = used_titles(&tx)?;
+        let title = if copy {
+            copy_title(&used, title)
+        } else if used.contains(&title.to_lowercase()) {
+            return Err("Un projet porte déjà ce titre.".into());
+        } else {
+            title.to_owned()
+        };
         let id: String = tx
             .query_row(
                 "INSERT INTO projects (title) VALUES (?1) RETURNING id",
@@ -233,14 +293,14 @@ impl Workspace {
             )
             .map_err(|_| UNAVAILABLE)?;
         for data in revisions {
-            insert_copy_revision(&tx, &id, &data)?;
+            insert_revision(&tx, &id, data)?;
         }
         tx.commit().map_err(|_| UNAVAILABLE)?;
         Ok(Project { id, title })
     }
 }
 
-fn insert_copy_revision(db: &Connection, id: &str, data: &str) -> Result<(), String> {
+fn insert_revision(db: &Connection, id: &str, data: &str) -> Result<(), String> {
     db.execute(
         "INSERT INTO project_revisions (project_id, document) VALUES (?1, ?2)",
         [id, data],
@@ -249,24 +309,33 @@ fn insert_copy_revision(db: &Connection, id: &str, data: &str) -> Result<(), Str
     Ok(())
 }
 
-fn copy_title(db: &Connection, original: &str) -> Result<String, String> {
+// SQLite NOCASE handles ASCII only. Compare the Unicode lowercase forms
+// in Rust, including the demo which has no entry in the projects table.
+fn used_titles(db: &Connection) -> Result<HashSet<String>, String> {
+    let mut titles = HashSet::from([DEFAULT_TITLE.to_lowercase()]);
+    let mut statement = db
+        .prepare("SELECT title FROM projects")
+        .map_err(|_| UNAVAILABLE)?;
+    let rows = statement
+        .query_map([], |row| row.get::<_, String>(0))
+        .map_err(|_| UNAVAILABLE)?;
+    for title in rows {
+        titles.insert(title.map_err(|_| UNAVAILABLE)?.to_lowercase());
+    }
+    Ok(titles)
+}
+
+fn copy_title(used: &HashSet<String>, original: &str) -> String {
     let mut counter = 1;
     loop {
         let suffix = format!(" · copie {counter}");
         let stem: String = original
             .chars()
-            .take(160 - suffix.chars().count())
+            .take(archive::MAX_TITLE - suffix.chars().count())
             .collect();
         let title = format!("{}{suffix}", stem.trim_end());
-        let used: bool = db
-            .query_row(
-                "SELECT EXISTS(SELECT 1 FROM projects WHERE title = ?1)",
-                [&title],
-                |row| row.get(0),
-            )
-            .map_err(|_| UNAVAILABLE)?;
-        if !used {
-            return Ok(title);
+        if !used.contains(&title.to_lowercase()) {
+            return title;
         }
         counter += 1;
     }
@@ -313,6 +382,86 @@ mod tests {
             "notes": [{ "scene": "4", "body": "Marée basse" }]
         })
         .to_string()
+    }
+
+    #[test]
+    fn blank_novel_and_imported_copy_keep_independent_histories() {
+        let (dir, mut workspace) = fixture();
+        workspace.load(DEFAULT).unwrap();
+        let novel = workspace.create("  Les dunes  ").unwrap();
+        assert_eq!(novel.title, "Les dunes");
+        assert_ne!(novel.id, DEFAULT);
+        workspace.save(DEFAULT, &draft("Original")).unwrap();
+        let first = workspace.load(&novel.id).unwrap().unwrap();
+        let mut data: serde_json::Value = serde_json::from_str(&first).unwrap();
+        assert_eq!(
+            data,
+            serde_json::json!({
+                "version":2, "chapters":["Chapitre 1"], "active":"1",
+                "scenes":[{"id":"1","chapter":1,"title":"Scène 1","text":""}],
+                "notes":[], "guarded":true,
+            })
+        );
+        assert!(workspace.save(&novel.id, &draft("Démo")).is_err());
+        data["chapters"] = serde_json::json!(["Le désert", "Le retour"]);
+        data["scenes"].as_array_mut().unwrap().push(serde_json::json!({"id":"2","chapter":2,"title":"La route","text":"Les dunes ondulent."}));
+        data["notes"] = serde_json::json!([{"scene":"2","body":"Changer la fin."}]);
+        data["active"] = serde_json::json!("2");
+        let second = data.to_string();
+        workspace.save(&novel.id, &second).unwrap();
+        let path = dir.path().join("Dunes.scriptoria");
+        workspace.export(&novel.id, &second, &path).unwrap();
+        let original_history = vec![first, second.clone()];
+        assert_eq!(archive::read(&path).unwrap().1, original_history);
+        let copy = workspace.import(&path).unwrap();
+        assert_eq!(copy.title, "Les dunes · copie 1");
+        assert_ne!(copy.id, novel.id);
+        data["guarded"] = serde_json::json!(false);
+        workspace.save(&novel.id, &data.to_string()).unwrap();
+
+        let mut reopened = Workspace::new(workspace.path);
+        assert_eq!(reopened.load(DEFAULT).unwrap(), Some(draft("Original")));
+        assert!(reopened.save(DEFAULT, &second).is_err());
+        assert_eq!(reopened.load(&novel.id).unwrap(), Some(data.to_string()));
+        assert_eq!(reopened.load(&copy.id).unwrap(), Some(second.clone()));
+        let path = dir.path().join("Copie.scriptoria");
+        reopened.export(&copy.id, &second, &path).unwrap();
+        assert_eq!(archive::read(&path).unwrap().1, original_history);
+    }
+
+    #[test]
+    fn rejected_titles_or_interrupted_creation_leave_no_orphan() {
+        let (_dir, mut workspace) = fixture();
+        workspace.load(DEFAULT).unwrap();
+        let long = "🌊".repeat(160);
+        assert_eq!(workspace.create(&long).unwrap().title, long);
+        assert_eq!(
+            workspace.create("\u{feff}Été\u{2003}").unwrap().title,
+            "Été"
+        );
+        for bad in [
+            "",
+            " ",
+            "\u{a0}",
+            "\tNom",
+            "Nom\n",
+            "a\u{85}b",
+            DEFAULT_TITLE,
+            " les marées de VERRE  ",
+            "ÉTÉ",
+            &"🌊".repeat(161),
+        ] {
+            assert!(workspace.create(bad).is_err(), "{bad:?}");
+        }
+        let db = workspace.open().unwrap();
+        db.execute_batch(
+            "CREATE TRIGGER interrupted BEFORE INSERT ON project_revisions
+             BEGIN SELECT RAISE(ABORT, 'interrupted'); END;",
+        )
+        .unwrap();
+        assert!(workspace.create("Interrompu").is_err());
+        assert_eq!(workspace.list().unwrap().len(), 3);
+        workspace.save(DEFAULT, &draft("Intact")).unwrap();
     }
 
     #[test]

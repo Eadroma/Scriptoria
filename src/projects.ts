@@ -1,5 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import type { Workspace } from "./model";
+import { cleanTitle, type Workspace } from "./model";
 
 export interface Project {
   id: string;
@@ -17,6 +17,14 @@ export type SaveStatus = "ready" | "saving" | "saved" | "error";
 // independent, local-only workspace and never pretends that an export succeeded.
 export function listProjects(): Promise<Project[]> {
   return isTauri() ? invoke("list_projects") : Promise.resolve([original]);
+}
+
+export async function createProject(value: string) {
+  if (!isTauri()) throw new Error("Création réservée à Scriptoria Desktop.");
+  const title = cleanTitle(value);
+  if (!title)
+    throw "Saisissez un titre de 1 à 160 caractères, sans caractère de contrôle.";
+  return invoke<Project>("create_project", { title });
 }
 
 export async function exportProject(projectId: string, workspace: Workspace) {

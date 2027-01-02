@@ -32,6 +32,11 @@ async fn list_projects(state: State<'_, Session>) -> Result<Vec<Project>, String
 }
 
 #[tauri::command]
+async fn create_project(state: State<'_, Session>, title: String) -> Result<Project, String> {
+    on_disk(state, move |workspace| workspace.create(&title)).await
+}
+
+#[tauri::command]
 async fn load_workspace(
     state: State<'_, Session>,
     project_id: String,
@@ -118,6 +123,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             list_projects,
+            create_project,
             load_workspace,
             save_workspace,
             export_project,

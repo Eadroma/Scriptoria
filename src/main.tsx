@@ -21,13 +21,14 @@ import {
   X,
   ArrowUpRight,
   MapPin,
-  AlignLeft,
   NotebookPen,
   Archive,
   TextCursor,
   UserRound,
   Compass,
 } from "lucide-react";
+import { NovelMargin, type NovelAction } from "./NovelMargin";
+import { Outline } from "./Outline";
 import { load, writerFor } from "./persistence";
 import { ProjectLibrary } from "./ProjectLibrary";
 import { original, type Project, type SaveStatus } from "./projects";
@@ -37,13 +38,17 @@ import {
   acts,
   chapters,
   addScene,
+  addChapter,
+  rename,
+  cleanTitle,
+  search,
   names,
   through,
   words,
 } from "./model";
 import "./styles.css";
 
-type Panel = "notes" | "map" | "search" | "add" | "bio" | "library" | null;
+type Panel = NovelAction | "map" | "search" | "bio" | "library" | null;
 
 function Modal({
   title,
@@ -126,9 +131,21 @@ function Studio({
   const number = group.indexOf(scene) + 1;
   const visible = through(data);
   const known = new Set(visible.map((s) => s.id));
-  const mentions = visible.filter((s) => names(s.text).length);
+  const demo = data.version === 1;
+  const titles = data.version === 2 ? data.chapters : chapters;
+  const chapterTitle = titles[scene.chapter - 1]!;
+  const mentions = demo ? visible.filter((s) => names(s.text).length) : [];
   const prior = mentions.filter((s) => s !== scene).at(-1);
   const count = words(scene.text);
+
+  useEffect(() => {
+    if (
+      workspace.version === 2 &&
+      workspace.scenes.find((s) => s.id === workspace.active)?.text === ""
+    ) {
+      editor.current?.focus({ preventScroll: true });
+    }
+  }, [workspace]);
 
   function update(next: Workspace) {
     setData(next);
@@ -158,7 +175,25 @@ function Studio({
   function show(target: Panel) {
     setPanel(target);
     setQuery("");
-    setName("");
+    if (target === "renameChapter") setName(chapterTitle);
+    else if (target === "renameScene") setName(scene.title);
+    else setName("");
+  }
+  const acceptableTitle = demo ? !!name.trim() : !!cleanTitle(name);
+  function applyTitle() {
+    if (!acceptableTitle) return;
+    if (panel === "add") update(addScene(data, crypto.randomUUID(), name));
+    else if (data.version === 2) {
+      if (panel === "chapter")
+        update(addChapter(data, crypto.randomUUID(), name));
+      else
+        update(
+          rename(data, panel === "renameChapter" ? "chapter" : "scene", name),
+        );
+    }
+    if (innerWidth < 1180) setLeft(false);
+    setPanel(null);
+    requestAnimationFrame(() => editor.current?.focus());
   }
   useEffect(() => {
     function shortcuts(e: KeyboardEvent) {
@@ -177,7 +212,7 @@ function Studio({
     return () => window.removeEventListener("keydown", shortcuts);
   }, [panel]);
 
-  const details = (
+  const details = demo && (
     <>
       <div className="bio">
         <img src="./maelle.svg" alt="" />
@@ -275,54 +310,24 @@ function Studio({
               <BookOpen />
               Manuscrit
             </h3>
-            <div className="tree">
-              {acts.map((act, i) => (
-                <section key={act.title}>
-                  <button
-                    className="act"
-                    aria-expanded={open[i]}
-                    onClick={() =>
-                      setOpen((o) => o.map((v, n) => (n === i ? !v : v)))
-                    }
-                  >
-                    {open[i] ? <ChevronDown /> : <ChevronRight />}
-                    {act.title}
-                  </button>
-                  {open[i] &&
-                    act.chapters.map((ch) => {
-                      const list = data.scenes.filter((s) => s.chapter === ch);
-                      const current = ch === scene.chapter;
-                      return (
-                        <div key={ch}>
-                          <button
-                            className={"chapter " + (current ? "selected" : "")}
-                            onClick={() => jump(list[0]!)}
-                          >
-                            <span>0{ch}</span>
-                            {chapters[ch - 1]}
-                          </button>
-                          {current &&
-                            list.map((s) => (
-                              <button
-                                key={s.id}
-                                aria-current={s === scene ? "page" : undefined}
-                                className="scene"
-                                onClick={() => jump(s)}
-                              >
-                                {s === scene ? (
-                                  <Bookmark fill="currentColor" />
-                                ) : (
-                                  <AlignLeft />
-                                )}
-                                <span>{s.title}</span>
-                              </button>
-                            ))}
-                        </div>
-                      );
-                    })}
-                </section>
-              ))}
-            </div>
+            <Outline
+              data={data}
+              scene={scene}
+              jump={jump}
+              open={open}
+              toggle={(i) =>
+                setOpen((o) => o.map((v, n) => (n === i ? !v : v)))
+              }
+            />
+            {!demo && (
+              <button
+                className="add chapter-add"
+                onClick={() => show("chapter")}
+              >
+                <Plus />
+                Ajouter un chapitre
+              </button>
+            )}
             <button className="add" onClick={() => show("add")}>
               <Plus />
               Ajouter une scène
@@ -336,13 +341,15 @@ function Studio({
               <i />
               <span>Scène {number}</span>
             </div>
-            <h1>{chapters[scene.chapter - 1]}</h1>
+            <h1 className={chapterTitle.length > 30 ? "long-title" : undefined}>
+              {chapterTitle}
+            </h1>
             <div className="subtitle">{scene.title}</div>
             <div className="flourish">
               <span>✦</span>
             </div>
             <div className="writing" style={{ fontSize: size }}>
-              {names(scene.text).length > 0 && (
+              {demo && names(scene.text).length > 0 && (
                 <button
                   className="mark"
                   onClick={() => show("bio")}
@@ -353,9 +360,11 @@ function Studio({
                 </button>
               )}
               <div className="copy" aria-hidden="true">
-                {scene.text
-                  .split(/((?<![\p{L}\p{M}])Maëlle(?![\p{L}\p{M}]))/giu)
-                  .map((part, i) => (i % 2 ? <u key={i}>{part}</u> : part))}
+                {demo
+                  ? scene.text
+                      .split(/((?<![\p{L}\p{M}])Maëlle(?![\p{L}\p{M}]))/giu)
+                      .map((part, i) => (i % 2 ? <u key={i}>{part}</u> : part))
+                  : scene.text}
                 {"\n"}
               </div>
               <textarea
@@ -367,6 +376,7 @@ function Studio({
                 onClick={(e) => {
                   const input = e.currentTarget;
                   if (
+                    demo &&
                     input.selectionStart === input.selectionEnd &&
                     names(scene.text).some(
                       (pos) =>
@@ -378,6 +388,7 @@ function Studio({
                 }}
                 onKeyDown={(e) => {
                   if (
+                    demo &&
                     e.altKey &&
                     e.key === "Enter" &&
                     names(scene.text).length
@@ -414,6 +425,15 @@ function Studio({
               </span>
               <i />
             </button>
+            {data.version === 2 && (
+              <NovelMargin
+                data={data}
+                scene={scene}
+                group={group}
+                count={count}
+                show={show}
+              />
+            )}
             {mentions.length > 0 && (
               <section>
                 <div className="row">
@@ -446,7 +466,7 @@ function Studio({
                 )}
               </section>
             )}
-            {known.has("4a") && (
+            {demo && known.has("4a") && (
               <section className="location">
                 <h3>
                   <Compass />
@@ -534,6 +554,9 @@ function Studio({
             {
               notes: "Coffre à idées",
               add: "Ajouter une scène",
+              chapter: "Ajouter un chapitre",
+              renameChapter: "Renommer le chapitre",
+              renameScene: "Renommer la scène",
               search: "Rechercher",
               bio: "Fiche du personnage",
               map: "Phare de Sève",
@@ -564,28 +587,46 @@ function Studio({
               ))}
             </>
           )}
-          {panel === "add" && (
+          {(panel === "add" ||
+            panel === "chapter" ||
+            panel === "renameChapter" ||
+            panel === "renameScene") && (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (!name.trim()) return;
-                update(addScene(data, crypto.randomUUID(), name));
-                if (innerWidth < 1180) setLeft(false);
-                requestAnimationFrame(() => editor.current?.focus());
-                setPanel(null);
+                applyTitle();
               }}
             >
               <label>
-                Chapitre {scene.chapter} · Titre de la scène
+                {panel === "chapter" || panel === "renameChapter"
+                  ? "Titre du chapitre"
+                  : "Titre de la scène"}
                 <input
                   autoFocus
                   required
                   value={name}
+                  onFocus={(e) => e.target.select()}
                   onChange={(e) => setName(e.target.value)}
                 />
               </label>
-              <button className="solid" disabled={!name.trim()}>
-                Créer la scène
+              {!demo && name && !acceptableTitle && (
+                <p role="alert" className="error">
+                  Saisissez un titre de 1 à 160 caractères, sans caractère de
+                  contrôle.
+                </p>
+              )}
+              {panel === "chapter" && (
+                <p>
+                  Le chapitre sera ajouté à la fin du roman avec une première
+                  scène vide.
+                </p>
+              )}
+              <button className="solid" disabled={!acceptableTitle}>
+                {panel === "add"
+                  ? "Créer la scène"
+                  : panel === "chapter"
+                    ? "Créer le chapitre"
+                    : "Enregistrer le titre"}
               </button>
             </form>
           )}
@@ -598,29 +639,24 @@ function Studio({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
-              {visible
-                .filter((s) =>
-                  [s.text, s.title, chapters[s.chapter - 1] ?? ""].some(
-                    (text) => text.toLowerCase().includes(query.toLowerCase()),
-                  ),
-                )
-                .map((s) => (
-                  <button
-                    key={s.id}
-                    className="result"
-                    onClick={() =>
-                      jump(
-                        s,
-                        s.text.toLowerCase().includes(query.toLowerCase())
-                          ? query
-                          : "",
-                      )
-                    }
-                  >
-                    Chapitre {s.chapter} · {s.title}
-                    <ChevronRight />
-                  </button>
-                ))}
+              {search(data, query).map((s) => (
+                <button
+                  key={s.id}
+                  className="result"
+                  onClick={() =>
+                    jump(
+                      s,
+                      s.text.toLowerCase().includes(query.toLowerCase())
+                        ? query
+                        : "",
+                    )
+                  }
+                >
+                  {demo ? "Chapitre " + s.chapter : titles[s.chapter - 1]} ·{" "}
+                  {s.title}
+                  <ChevronRight />
+                </button>
+              ))}
               <p className="empty">Aucun résultat.</p>
             </>
           )}

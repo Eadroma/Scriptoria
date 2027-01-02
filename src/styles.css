@@ -616,3 +616,66 @@ dialog section p {
     right: 100%;
   }
 }
+.chapter b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: inherit;
+}
+.chapter-add {
+  margin-bottom: -8px;
+}
+h1,
+.subtitle,
+dialog label,
+.action {
+  overflow-wrap: anywhere;
+}
+.long-title {
+  font-size: clamp(25px, 2.4vw, 36px);
+  letter-spacing: -0.3px;
+  line-height: 1.28;
+}
+.progress dl {
+  margin: 16px 0;
+  display: flex;
+  gap: 20px;
+}
+.progress dt {
+  color: var(--mild);
+  font-size: 12px;
+}
+.progress dd {
+  font: 500 24px var(--serif);
+  color: var(--green);
+  margin: 0;
+}
+.progress .row {
+  display: grid;
+  gap: 3px;
+}
+.progress button {
+  color: var(--green);
+  font-weight: 650;
+  padding: 7px 0;
+  font-size: 13px;
+}
+.progress button:hover,
+.ideas button:hover {
+  text-decoration: underline;
+}
+.ideas {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.ideas button {
+  margin: 12px 0;
+}
+.ideas p {
+  font-size: 13px;
+}
+.ideas p + p {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
